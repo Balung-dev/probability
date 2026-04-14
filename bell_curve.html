@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>硬幣常態分佈統計圖</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --border-soft: #dbeafe;
+            --text-muted: #475569;
+        }
+        body {
+            font-family: "Segoe UI", "Noto Sans TC", sans-serif;
+            background: linear-gradient(180deg, #f8fbff 0%, #eef5ff 100%);
+            color: #1f2937;
+            text-align: center;
+            padding: 32px 18px;
+            margin: 0;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            padding: 32px;
+            border-radius: 18px;
+            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
+            border: 1px solid var(--border-soft);
+        }
+        h1 { color: #1d4ed8; margin-bottom: 8px; }
+        p { color: var(--text-muted); margin-bottom: 25px; line-height: 1.6; }
+        .page-nav { text-align: left; margin-bottom: 8px; }
+        .page-nav a { color: var(--primary-dark); text-decoration: none; font-weight: 600; }
+        .page-nav a:hover { text-decoration: underline; }
+        .banner {
+            max-width: 1000px;
+            margin: 0 auto 14px;
+            background: linear-gradient(120deg, #1d4ed8, #2563eb);
+            color: #eff6ff;
+            border-radius: 16px;
+            padding: 16px 20px;
+            text-align: left;
+        }
+        .banner h2 { margin: 0 0 4px; font-size: 20px; }
+        .banner p { margin: 0; color: #dbeafe; font-size: 14px; }
+        .footer {
+            max-width: 1000px;
+            margin: 14px auto 0;
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+        }
+        
+        .input-area {
+            background-color: #f8fafc;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 40px;
+            display: inline-block;
+            border: 1px solid var(--border-soft);
+        }
+        input {
+            padding: 10px; font-size: 18px; width: 100px; text-align: center;
+            border: 1px solid #bfdbfe; border-radius: 8px; margin-right: 15px; font-weight: bold;
+            background-color: #ffffff; color: #1f2937;
+        }
+        button {
+            padding: 10px 24px; font-size: 16px; background-color: var(--primary);
+            color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; transition: 0.2s;
+        }
+        button:hover { background-color: var(--primary-dark); transform: translateY(-1px); }
+
+        /* 統計圖表的 CSS 畫布 */
+        .chart-container {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            height: 400px;
+            border-bottom: 2px solid #bfdbfe;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            gap: 2px; /* 長條圖之間的間距 */
+        }
+        .bar-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            height: 100%;
+            flex: 1; /* 讓所有長條平分寬度 */
+        }
+        .bar {
+            width: 100%;
+            background: linear-gradient(to top, #2563eb, #60a5fa);
+            border-radius: 3px 3px 0 0;
+            transition: height 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        /* 當滑鼠移上去時變色 */
+        .bar-wrapper:hover .bar { background: linear-gradient(to top, #0ea5e9, #7dd3fc); }
+        
+        /* 標籤隱藏機制：如果硬幣太多，就隱藏數值避免文字擠在一起 */
+        .bar-value {
+            margin-bottom: 5px;
+            font-size: 11px;
+            color: #64748b;
+            transform: rotate(-45deg);
+            transform-origin: left bottom;
+            line-height: 1.2;
+            text-align: left;
+            white-space: nowrap;
+        }
+        .bar-label { margin-top: 10px; font-size: 12px; font-weight: bold; color: #1d4ed8; }
+        
+        /* 動態加入的 class：如果硬幣 > 20，把細部數字藏起來，保持圖表乾淨 */
+        .dense-mode .bar-value { display: none; }
+        .dense-mode .bar-label { display: none; }
+        
+        #summary { margin-top: 20px; font-size: 18px; color: #1e40af; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <header class="banner">
+        <h2>機率統計互動學習站</h2>
+        <p>鐘形曲線與組合數視覺化工具</p>
+    </header>
+
+    <div class="container">
+        <div class="page-nav"><a href="./index.html">首頁</a> / 鐘形曲線視覺化</div>
+        <h1>📈 鐘形曲線：常態分佈視覺化</h1>
+        <p>不再使用暴力破解，我們改用「巴斯卡三角形 (組合數學)」來計算。<br>試著把數字調到 <strong>30</strong> 甚至 <strong>100</strong>，看看完美的常態分佈是如何浮現的！</p>
+        
+        <div class="input-area">
+            <label for="coinCount" style="font-size: 18px; font-weight: bold; margin-right: 10px;">硬幣數量 (1-150)：</label>
+            <input type="number" id="coinCount" min="1" max="150" value="10">
+            <button onclick="drawChart()">繪製統計圖</button>
+        </div>
+
+        <div class="chart-container" id="chart"></div>
+        <div id="summary"></div>
+    </div>
+    <footer class="footer">© 2026 Probability Lab · bell curve module</footer>
+
+    <script>
+        // 一載入網頁就先畫一次 10 顆硬幣的圖
+        window.onload = drawChart;
+
+        function drawChart() {
+            const n = parseInt(document.getElementById('coinCount').value);
+            if (n < 1 || n > 150) {
+                alert("請輸入 1 到 150 之間的數字！");
+                return;
+            }
+
+            // 1. 計算每一種結果的次數 (使用組合數 C(n, k) 的快速推導法)
+            // 避免數字太大導致瀏覽器當機，我們利用 C(n, k) = C(n, k-1) * (n - k + 1) / k
+            let counts = [];
+            counts[0] = 1; // 0 個正面的組合永遠只有 1 種 (全反面)
+            let maxCount = 1;
+
+            for (let k = 1; k <= n; k++) {
+                counts[k] = counts[k - 1] * (n - k + 1) / k;
+                if (counts[k] > maxCount) {
+                    maxCount = counts[k]; // 記錄最大值，用來設定長條圖的 100% 高度
+                }
+            }
+
+            // 2. 準備繪圖
+            const chart = document.getElementById('chart');
+            chart.innerHTML = ''; // 清空畫布
+            
+            // 如果數量大於 20，啟動 dense-mode (隱藏文字以免擠在一起)
+            if (n > 20) {
+                chart.classList.add('dense-mode');
+            } else {
+                chart.classList.remove('dense-mode');
+            }
+
+            // 3. 產生直立長條圖
+            for (let i = 0; i <= n; i++) {
+                let barHeightPercent = (counts[i] / maxCount) * 100;
+                let probability = counts[i] / Math.pow(2, n);
+                
+                // 將科學記號的巨大數字轉換為一般文字格式
+                let displayValue = counts[i].toLocaleString('fullwide', {useGrouping:false});
+                
+                // 為了避免巨大數字佔用畫面，超過 1 萬用 K 顯示，超過 100 萬用 M 顯示
+                let shortValue = counts[i];
+                if (shortValue >= 1000000) shortValue = (shortValue / 1000000).toFixed(1) + 'M';
+                else if (shortValue >= 10000) shortValue = (shortValue / 1000).toFixed(1) + 'K';
+
+                const barWrapper = document.createElement('div');
+                barWrapper.className = 'bar-wrapper';
+                // 設定提示框，滑鼠移上去可以看到確切數字
+                barWrapper.title = `${i} 正面: 共 ${displayValue} 種組合，機率約 ${(probability * 100).toFixed(6)}%`;
+
+                barWrapper.innerHTML = `
+                    <div class="bar-value">${shortValue}<br>${formatProbability(probability)}</div>
+                    <div class="bar" style="height: ${barHeightPercent}%;"></div>
+                    <div class="bar-label">${i}H</div>
+                `;
+                
+                chart.appendChild(barWrapper);
+            }
+
+            // 4. 更新底部總計訊息
+            const totalCombinations = Math.pow(2, n);
+            let totalStr = totalCombinations.toLocaleString('fullwide', {useGrouping:false});
+            if (totalCombinations > Number.MAX_SAFE_INTEGER) {
+                totalStr = `約 2 的 ${n} 次方`; // 如果超過 JS 精確度極限，改用文字顯示
+            }
+            document.getElementById('summary').innerText = `總組合數： ${totalStr} 種`;
+        }
+
+        function formatProbability(probability) {
+            const percent = probability * 100;
+            if (percent >= 0.01) {
+                return `${percent.toFixed(2)}%`;
+            }
+            if (percent === 0) {
+                return "0%";
+            }
+            return `${percent.toExponential(2)}%`;
+        }
+    </script>
+
+</body>
+</html>

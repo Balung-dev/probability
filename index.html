@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>機率統計互動工具｜入口</title>
+    <style>
+        :root {
+            --bg-start: #f8fbff;
+            --bg-end: #eef5ff;
+            --card-bg: #ffffff;
+            --text-main: #1f2937;
+            --text-muted: #475569;
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --border-soft: #dbeafe;
+            --shadow-soft: 0 14px 32px rgba(15, 23, 42, 0.12);
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 40px 20px;
+            font-family: "Segoe UI", "Noto Sans TC", sans-serif;
+            color: var(--text-main);
+            background: linear-gradient(180deg, var(--bg-start) 0%, var(--bg-end) 100%);
+        }
+        .container {
+            max-width: 1080px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            border: 1px solid var(--border-soft);
+            border-radius: 20px;
+            box-shadow: var(--shadow-soft);
+            padding: 34px;
+        }
+        .banner {
+            max-width: 1080px;
+            margin: 0 auto 14px;
+            background: linear-gradient(120deg, #1d4ed8, #2563eb);
+            color: #eff6ff;
+            border-radius: 16px;
+            padding: 18px 22px;
+            box-shadow: 0 10px 24px rgba(37, 99, 235, 0.2);
+        }
+        .banner-title { margin: 0 0 4px; font-size: 22px; font-weight: 700; }
+        .banner-subtitle { margin: 0; opacity: 0.92; font-size: 14px; }
+        .breadcrumb {
+            max-width: 1080px;
+            margin: 0 auto 12px;
+            color: #64748b;
+            font-size: 14px;
+        }
+        .breadcrumb a { color: #1d4ed8; text-decoration: none; }
+        .breadcrumb a:hover { text-decoration: underline; }
+        h1 {
+            margin: 0 0 8px;
+            color: var(--primary-dark);
+            text-align: center;
+            font-size: 34px;
+        }
+        .subtitle {
+            margin: 0 0 28px;
+            color: var(--text-muted);
+            text-align: center;
+            line-height: 1.6;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 16px;
+        }
+        .card {
+            text-decoration: none;
+            color: inherit;
+            border: 1px solid var(--border-soft);
+            border-radius: 16px;
+            background: #f8fafc;
+            padding: 18px;
+            transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(37, 99, 235, 0.12);
+            border-color: #93c5fd;
+        }
+        .card h2 {
+            margin: 0 0 8px;
+            color: var(--primary-dark);
+            font-size: 20px;
+        }
+        .card p {
+            margin: 0;
+            color: var(--text-muted);
+            line-height: 1.6;
+            font-size: 14px;
+        }
+        .footer {
+            max-width: 1080px;
+            margin: 14px auto 0;
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <header class="banner">
+        <p class="banner-title">機率統計互動學習站</p>
+        <p class="banner-subtitle">瀏覽器即時運算，快速進入每個機率與統計模擬工具。</p>
+    </header>
+    <nav class="breadcrumb">
+        <a href="./index.html">首頁</a> / 入口
+    </nav>
+    <main class="container">
+        <h1>機率統計互動工具</h1>
+        <p class="subtitle">快速進入各個模擬與視覺化頁面，探索常態分佈、二項分配與賭場期望值。</p>
+
+        <section class="grid">
+            <a class="card" href="./bell_curve.html">
+                <h2>鐘形曲線視覺化</h2>
+                <p>透過硬幣組合數繪製近似常態分佈的長條圖。</p>
+            </a>
+            <a class="card" href="./coin.html">
+                <h2>硬幣二項分配分析</h2>
+                <p>查看每個 H/T 組合分類與出現次數比例。</p>
+            </a>
+            <a class="card" href="./casino.html">
+                <h2>賭場優勢魔術</h2>
+                <p>以視覺方式拆解豹子通殺造成的負期望值。</p>
+            </a>
+            <a class="card" href="./sicbo.html">
+                <h2>賭場連續下注模擬 A</h2>
+                <p>固定押注金額連續下注，觀察長期餘額變化趨勢。</p>
+            </a>
+            <a class="card" href="./sicbo2.html">
+                <h2>賭場連續下注模擬 B</h2>
+                <p>馬丁格爾策略：輸了加倍、贏了回到初始下注。</p>
+            </a>
+            <a class="card" href="./sibo3.html">
+                <h2>真實骰子遊戲體驗</h2>
+                <p>仿真骰寶賭桌介面，含大小、奇偶、豹子與點數下注區。</p>
+            </a>
+        </section>
+    </main>
+    <footer class="footer">
+        © 2026 Probability Lab · Built for interactive statistics learning.
+    </footer>
+</body>
+</html>

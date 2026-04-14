@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>進階賭場模擬：大數法則與走勢圖</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --border-soft: #dbeafe;
+            --text-muted: #475569;
+        }
+        body {
+            font-family: "Segoe UI", "Noto Sans TC", sans-serif;
+            background: linear-gradient(180deg, #f8fbff 0%, #eef5ff 100%);
+            color: #1f2937;
+            text-align: center;
+            margin: 0;
+            padding: 32px 18px;
+        }
+        .container {
+            max-width: 860px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 18px;
+            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
+            border: 1px solid var(--border-soft);
+        }
+        h1 { color: #1d4ed8; margin-bottom: 5px; }
+        p.subtitle { color: var(--text-muted); font-size: 0.95em; margin-bottom: 20px; }
+        .page-nav { text-align: left; margin-bottom: 8px; }
+        .page-nav a { color: var(--primary-dark); text-decoration: none; font-weight: 600; }
+        .page-nav a:hover { text-decoration: underline; }
+        .banner {
+            max-width: 860px;
+            margin: 0 auto 14px;
+            background: linear-gradient(120deg, #1d4ed8, #2563eb);
+            color: #eff6ff;
+            border-radius: 16px;
+            padding: 16px 20px;
+            text-align: left;
+        }
+        .banner h2 { margin: 0 0 4px; font-size: 20px; }
+        .banner p { margin: 0; color: #dbeafe; font-size: 14px; }
+        
+        .dashboard {
+            display: flex;
+            justify-content: space-between;
+            background-color: #f8fafc;
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border-soft);
+            flex-wrap: wrap;
+        }
+        .stat-box {
+            flex: 1;
+            min-width: 100px;
+            margin: 5px;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+        }
+        .val-green { color: #059669; }
+        .val-red { color: #dc2626; }
+        .val-yellow { color: #d97706; }
+        .stat-label { font-size: 12px; color: #64748b; }
+
+        .betting-area {
+            background-color: #f8fafc;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border-soft);
+        }
+        
+        .bet-options { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 15px; }
+        .bet-options input[type="radio"] { display: none; }
+        .bet-options label {
+            background-color: #ffffff; padding: 10px 15px; border-radius: 10px; cursor: pointer; font-weight: bold; transition: all 0.2s; border: 1px solid #bfdbfe; font-size: 14px; color: #1e3a8a;
+        }
+        .bet-options input[type="radio"]:checked + label {
+            background-color: #dbeafe; border-color: #60a5fa; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+        }
+
+        .controls { display: flex; justify-content: center; gap: 15px; align-items: center; margin-bottom: 15px; flex-wrap: wrap; }
+        .controls label { font-weight: bold; }
+        .controls input, .controls select {
+            padding: 8px; font-size: 16px; border-radius: 8px; border: 1px solid #bfdbfe; background-color: #ffffff; color: #0f172a; font-weight: bold; width: 80px; text-align: center;
+        }
+
+        .action-btn {
+            background-color: var(--primary); color: #ffffff; border: none; padding: 10px 24px; font-size: 16px; font-weight: bold; border-radius: 10px; cursor: pointer; transition: all 0.2s; width: 100%; max-width: 320px; margin: 5px;
+        }
+        .action-btn:hover { background-color: var(--primary-dark); transform: translateY(-1px); }
+        .action-btn:disabled { background-color: #94a3b8; cursor: not-allowed; transform: none; }
+
+        #chart-container {
+            width: 100%;
+            height: 300px;
+            background-color: #f8fafc;
+            border-radius: 12px;
+            margin-top: 20px;
+            position: relative;
+            border: 1px solid var(--border-soft);
+        }
+        
+        /* D3 圖表樣式 */
+        .line { fill: none; stroke: #059669; stroke-width: 2px; }
+        .line-negative { stroke: #dc2626; }
+        .axis text { fill: #64748b; font-size: 10px; }
+        .axis path, .axis line { stroke: #cbd5e1; }
+        .grid line { stroke: #e2e8f0; stroke-opacity: 0.9; shape-rendering: crispEdges; }
+        .grid path { stroke-width: 0; }
+        .baseline { stroke: #2563eb; stroke-width: 1; stroke-dasharray: 4; }
+        .footer {
+            max-width: 860px;
+            margin: 14px auto 0;
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+        }
+
+    </style>
+</head>
+<body>
+<header class="banner">
+    <h2>機率統計互動學習站</h2>
+    <p>骰寶連續下注與餘額走勢模擬</p>
+</header>
+
+<div class="container">
+    <div class="page-nav"><a href="./index.html">首頁</a> / 賭場連續下注模擬 B</div>
+    <h1>🎲 進階賭場模擬：走勢分析</h1>
+    <p class="subtitle">馬丁格爾連續下注：輸了就加倍，贏了回到初始下注，觀察餘額走勢。</p>
+
+    <div class="dashboard">
+        <div class="stat-box">
+            <div class="stat-value val-green" id="display-balance">$100</div>
+            <div class="stat-label">目前餘額</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value" id="display-rounds">0</div>
+            <div class="stat-label">總局數</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value val-yellow" id="display-triples">0</div>
+            <div class="stat-label">遇豹子通殺</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value val-red" id="display-profit">$0</div>
+            <div class="stat-label">總損益</div>
+        </div>
+    </div>
+
+    <div class="betting-area">
+        <div class="bet-options">
+            <input type="radio" id="bet-big" name="betType" value="big" checked>
+            <label for="bet-big">大 (11-17) [1賠1]</label>
+
+            <input type="radio" id="bet-small" name="betType" value="small">
+            <label for="bet-small">小 (4-10) [1賠1]</label>
+
+            <input type="radio" id="bet-odd" name="betType" value="odd">
+            <label for="bet-odd">單 (奇數) [1賠1]</label>
+
+            <input type="radio" id="bet-even" name="betType" value="even">
+            <label for="bet-even">雙 (偶數) [1賠1]</label>
+        </div>
+
+        <div class="controls">
+            <div>
+                <label for="bet-amount">初始下注：$</label>
+                <input type="number" id="bet-amount" value="5" min="1">
+            </div>
+            <div>
+                <label for="sim-rounds">連續執行：</label>
+                <select id="sim-rounds">
+                    <option value="1">1 次</option>
+                    <option value="10">10 次</option>
+                    <option value="50">50 次</option>
+                    <option value="100" selected>100 次</option>
+                    <option value="500">500 次</option>
+                </select>
+            </div>
+        </div>
+
+        <button class="action-btn" id="run-btn" onclick="runSimulation()">🚀 開始連續下注</button>
+        <button class="action-btn" id="reset-btn" style="background-color: #dc2626; color: white;" onclick="resetSimulation()">🔄 重新拿 $100 進場</button>
+    </div>
+
+    <h3 style="color: #334155; text-align: left; margin-bottom: 5px;">📊 餘額走勢圖</h3>
+    <div id="chart-container"></div>
+</div>
+<footer class="footer">© 2026 Probability Lab · sicbo simulation B</footer>
+
+<script>
+    // 全局狀態
+    let balance = 100;
+    let initialBalance = 100;
+    let totalRounds = 0;
+    let totalTriples = 0;
+    let historyData = [{ round: 0, balance: 100 }];
+
+    // D3.js 繪圖設定
+    const margin = {top: 20, right: 20, bottom: 30, left: 50},
+          width = document.getElementById('chart-container').clientWidth - margin.left - margin.right,
+          height = 300 - margin.top - margin.bottom;
+
+    const svg = d3.select("#chart-container")
+      .append("svg")
+        .attr("width", width + margin.left + margin.right)
+        .attr("height", height + margin.top + margin.bottom)
+      .append("g")
+        .attr("transform", `translate(${margin.left},${margin.top})`);
+
+    // 建立比例尺與座標軸群組
+    const x = d3.scaleLinear().range([0, width]);
+    const y = d3.scaleLinear().range([height, 0]);
+    
+    const xAxis = svg.append("g").attr("class", "axis").attr("transform", `translate(0,${height})`);
+    const yAxis = svg.append("g").attr("class", "axis");
+    const yGrid = svg.append("g").attr("class", "grid");
+
+    // 建立折線產生器
+    const line = d3.line()
+        .x(d => x(d.round))
+        .y(d => y(d.balance))
+        .curve(d3.curveMonotoneX); // 讓線條稍微平滑
+
+    const path = svg.append("path").attr("class", "line");
+    
+    // 基準線 (100元)
+    const baseline = svg.append("line").attr("class", "baseline");
+
+    function drawChart() {
+        // 更新比例尺範圍
+        x.domain(d3.extent(historyData, d => d.round));
+        
+        // 為了讓圖表好看，Y軸最低會顯示 0，最高根據目前最大餘額調整
+        let maxBal = d3.max(historyData, d => d.balance);
+        y.domain([0, Math.max(120, maxBal + 20)]);
+
+        // 繪製座標軸與網格
+        xAxis.transition().duration(500).call(d3.axisBottom(x).ticks(5));
+        yAxis.transition().duration(500).call(d3.axisLeft(y));
+        
+        // 更新網格線
+        yGrid.call(d3.axisLeft(y).tickSize(-width).tickFormat("")).selectAll("line").attr("stroke", "#e2e8f0");
+
+        // 畫 100 元基準線
+        baseline.transition().duration(500)
+            .attr("x1", 0).attr("x2", width)
+            .attr("y1", y(100)).attr("y2", y(100));
+
+        // 畫折線
+        path.datum(historyData)
+            .transition().duration(500)
+            .attr("d", line)
+            .attr("stroke", balance >= 100 ? "#059669" : "#dc2626"); // 賺錢顯示綠色，賠錢顯示紅色
+    }
+
+    // 初始化畫圖
+    drawChart();
+
+    function runSimulation() {
+        if (balance <= 0) {
+            alert("你已經破產了！請重新拿錢進場。");
+            return;
+        }
+
+        const baseBetAmount = parseInt(document.getElementById('bet-amount').value);
+        const runs = parseInt(document.getElementById('sim-rounds').value);
+        const betType = document.querySelector('input[name="betType"]:checked').value;
+
+        if (isNaN(baseBetAmount) || baseBetAmount < 1) {
+            alert("最低下注金額為 $1！"); return;
+        }
+        
+        let currentBet = baseBetAmount;
+
+        // 暫停按鈕
+        document.getElementById('run-btn').disabled = true;
+
+        // 模擬迴圈
+        for (let i = 0; i < runs; i++) {
+            if (balance < currentBet) {
+                // 如果中途錢不夠了，強迫停止
+                break; 
+            }
+
+            totalRounds++;
+            balance -= currentBet; // 先扣除本金
+
+            // 擲 3 顆骰子
+            const d1 = Math.floor(Math.random() * 6) + 1;
+            const d2 = Math.floor(Math.random() * 6) + 1;
+            const d3 = Math.floor(Math.random() * 6) + 1;
+            const sum = d1 + d2 + d3;
+            const isTriple = (d1 === d2 && d2 === d3);
+
+            let isWin = false;
+
+            if (isTriple) {
+                totalTriples++; // 記錄遇到豹子
+                // 大小單雙遇到豹子直接輸 (isWin 保持 false)
+            } else {
+                if (betType === 'big' && sum >= 11 && sum <= 17) isWin = true;
+                if (betType === 'small' && sum >= 4 && sum <= 10) isWin = true;
+                if (betType === 'odd' && sum % 2 !== 0) isWin = true;
+                if (betType === 'even' && sum % 2 === 0) isWin = true;
+            }
+
+            if (isWin) {
+                balance += (currentBet * 2); // 贏了拿回本金 + 一倍獎金
+                currentBet = baseBetAmount; // 馬丁格爾：贏了重置
+            } else {
+                currentBet *= 2; // 馬丁格爾：輸了加倍
+            }
+
+            // 記錄這回合的結果到歷史陣列中
+            historyData.push({ round: totalRounds, balance: balance });
+
+            if (balance <= 0) break; // 破產直接跳出迴圈
+        }
+
+        // 更新 UI 面板
+        updateDashboard();
+        
+        // 重新繪製 D3 圖表
+        drawChart();
+
+        // 恢復按鈕
+        document.getElementById('run-btn').disabled = false;
+        
+        if (balance <= 0) {
+            document.getElementById('run-btn').disabled = true;
+            document.getElementById('display-balance').innerHTML = "破產！";
+        }
+    }
+
+    function updateDashboard() {
+        document.getElementById('display-balance').innerText = "$" + balance;
+        document.getElementById('display-rounds').innerText = totalRounds;
+        document.getElementById('display-triples').innerText = totalTriples;
+        
+        let profit = balance - 100;
+        let profitEl = document.getElementById('display-profit');
+        profitEl.innerText = (profit > 0 ? "+$" : "-$") + Math.abs(profit);
+        profitEl.className = "stat-value " + (profit > 0 ? "val-green" : "val-red");
+        
+        let balEl = document.getElementById('display-balance');
+        balEl.className = "stat-value " + (balance > 100 ? "val-green" : (balance < 100 ? "val-red" : ""));
+    }
+
+    function resetSimulation() {
+        balance = 100;
+        totalRounds = 0;
+        totalTriples = 0;
+        historyData = [{ round: 0, balance: 100 }];
+        
+        updateDashboard();
+        drawChart();
+        
+        document.getElementById('run-btn').disabled = false;
+    }
+</script>
+
+</body>
+</html>

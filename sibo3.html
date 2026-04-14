@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>真實骰寶賭桌模擬</title>
+    <style>
+        :root {
+            --gold: #d4af37;
+            --felt-1: #0d5a44;
+            --felt-2: #06392b;
+            --felt-3: #022218;
+            --ink: #f7f0d8;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 24px 14px 30px;
+            font-family: "Segoe UI", "Noto Sans TC", sans-serif;
+            color: var(--ink);
+            background: radial-gradient(circle at top, #1f7458 0%, #0a412f 45%, #031a12 100%);
+        }
+        .banner, .table-wrap, .footer {
+            max-width: 1180px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .banner {
+            background: linear-gradient(120deg, #2f240d, #9f7d28, #2f240d);
+            border: 1px solid #c8a247;
+            border-radius: 14px;
+            padding: 14px 18px;
+            margin-bottom: 10px;
+        }
+        .banner h1 { margin: 0 0 4px; font-size: 24px; }
+        .banner p { margin: 0; color: #f0dfac; }
+        .breadcrumb { max-width: 1180px; margin: 0 auto 10px; font-size: 14px; color: #dacb9f; }
+        .breadcrumb a { color: #f0dfac; text-decoration: none; }
+        .table-wrap {
+            background: linear-gradient(180deg, #0a372a, #06271d);
+            border: 2px solid var(--gold);
+            border-radius: 20px;
+            padding: 16px;
+            box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45), 0 16px 40px rgba(0, 0, 0, 0.4);
+        }
+        .table-title {
+            text-align: center;
+            letter-spacing: 2px;
+            font-weight: 700;
+            font-size: 20px;
+            margin-bottom: 12px;
+            color: #f5e6b8;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(16, minmax(42px, 1fr));
+            gap: 6px;
+        }
+        .cell {
+            border: 1px solid rgba(212, 175, 55, 0.85);
+            border-radius: 8px;
+            min-height: 56px;
+            padding: 6px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.12s, box-shadow 0.12s, filter 0.12s;
+            background: rgba(255, 255, 255, 0.04);
+        }
+        .cell:hover { transform: translateY(-1px); filter: brightness(1.08); }
+        .cell.active { box-shadow: 0 0 0 2px #f8e8ba inset, 0 0 14px rgba(248, 232, 186, 0.3); }
+        .cell-title { font-weight: 700; font-size: 15px; }
+        .cell-odds { font-size: 11px; opacity: 0.9; margin-top: 2px; }
+
+        .big, .small, .odd, .even, .triple { min-height: 76px; }
+        .big { grid-column: 1 / span 3; background: linear-gradient(180deg, #1e9f63, #126d43); }
+        .small { grid-column: 14 / span 3; background: linear-gradient(180deg, #186f9d, #114f70); }
+        .odd { grid-column: 4 / span 2; background: linear-gradient(180deg, #8b2626, #611919); }
+        .even { grid-column: 6 / span 2; background: linear-gradient(180deg, #5a2d8a, #3f1f63); }
+        .triple { grid-column: 8 / span 6; background: linear-gradient(180deg, #b9973b, #856a24); color: #231902; }
+
+        .sum-cell { background: rgba(13, 90, 68, 0.9); }
+        .sum-cell .cell-title { font-size: 24px; }
+
+        .controls {
+            margin-top: 14px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            justify-content: center;
+        }
+        .controls input {
+            width: 110px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid #c8a247;
+            background: #f8f1d9;
+            font-weight: 700;
+            color: #2b2010;
+            text-align: center;
+        }
+        .btn {
+            padding: 10px 18px;
+            border-radius: 10px;
+            border: 1px solid #d9b85d;
+            background: linear-gradient(180deg, #e0bf67, #a8822d);
+            color: #2b2010;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .status {
+            margin-top: 12px;
+            padding: 12px;
+            border: 1px solid rgba(212, 175, 55, 0.8);
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.22);
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 8px;
+            font-size: 14px;
+        }
+        .result { margin-top: 10px; font-weight: 700; color: #fbe8af; text-align: center; min-height: 22px; }
+        .footer { margin-top: 12px; text-align: center; color: #c9bc95; font-size: 13px; }
+        .rolling {
+            color: #ffe08a;
+            animation: pulse 0.28s infinite alternate;
+        }
+        @keyframes pulse {
+            from { opacity: 0.45; transform: translateY(0); }
+            to { opacity: 1; transform: translateY(-1px); }
+        }
+    </style>
+</head>
+<body>
+    <header class="banner">
+        <h1>骰寶真實賭桌模擬</h1>
+        <p>參考實體賭桌版面：大小、奇偶、豹子、點數投注區</p>
+    </header>
+    <div class="breadcrumb"><a href="./index.html">首頁</a> / 真實骰子遊戲體驗</div>
+
+    <main class="table-wrap">
+        <div class="table-title">SIC BO TABLE</div>
+        <section class="grid" id="bet-grid">
+            <div class="cell big" data-bet="big"><div class="cell-title">BIG 11-17</div><div class="cell-odds">1 賠 1</div></div>
+            <div class="cell odd" data-bet="odd"><div class="cell-title">ODD</div><div class="cell-odds">1 賠 1</div></div>
+            <div class="cell even" data-bet="even"><div class="cell-title">EVEN</div><div class="cell-odds">1 賠 1</div></div>
+            <div class="cell triple" data-bet="triple"><div class="cell-title">ANY TRIPLE 豹子</div><div class="cell-odds">24 賠 1</div></div>
+            <div class="cell small" data-bet="small"><div class="cell-title">SMALL 4-10</div><div class="cell-odds">1 賠 1</div></div>
+
+            <div class="cell sum-cell" data-bet="sum-4"><div class="cell-title">4</div><div class="cell-odds">60 賠 1</div></div>
+            <div class="cell sum-cell" data-bet="sum-5"><div class="cell-title">5</div><div class="cell-odds">30 賠 1</div></div>
+            <div class="cell sum-cell" data-bet="sum-6"><div class="cell-title">6</div><div class="cell-odds">17 賠 1</div></div>
+            <div class="cell sum-cell" data-bet="sum-7"><div class="cell-title">7</div><div class="cell-odds">12 賠 1</div></div>
+            <div class="cell sum-cell" data-bet="sum-8"><div class="cell-title">8</div><div class="cell-odds">8 賠 1</div></div>
+            <div class="cell sum-cell" data-bet="sum-9"><div class="cell-title">9</div><div class="cell-odds">6 賠 1</div></div>
+            <div class="cell sum-cell" data-bet="sum-10"><div class="cell-title">10</div><div class="cell-odds">6 賠 1</div></div>
+            <div class="cell sum-cell" data-bet="sum-11"><div class="cell-title">11</div><div class="cell-odds">6 賠 1</div></div>
+            <div class="cell sum-cell" data-bet="sum-12"><div class="cell-title">12</div><div class="cell-odds">6 賠 1</div></div>
+            <div class="cell sum-cell" data-bet="sum-13"><div class="cell-title">13</div><div class="cell-odds">8 賠 1</div></div>
+            <div class="cell sum-cell" data-bet="sum-14"><div class="cell-title">14</div><div class="cell-odds">12 賠 1</div></div>
+            <div class="cell sum-cell" data-bet="sum-15"><div class="cell-title">15</div><div class="cell-odds">17 賠 1</div></div>
+            <div class="cell sum-cell" data-bet="sum-16"><div class="cell-title">16</div><div class="cell-odds">30 賠 1</div></div>
+            <div class="cell sum-cell" data-bet="sum-17"><div class="cell-title">17</div><div class="cell-odds">60 賠 1</div></div>
+        </section>
+
+        <section class="controls">
+            <label for="bet-amount">下注金額 $</label>
+            <input id="bet-amount" type="number" min="1" value="10">
+            <button class="btn" id="roll-btn">擲骰下注</button>
+            <button class="btn" id="reset-btn">重置</button>
+        </section>
+
+        <section class="status">
+            <div>餘額：<strong id="balance">$1000</strong></div>
+            <div>已選投注：<strong id="selected-bet">尚未選擇</strong></div>
+            <div>骰子結果：<strong id="dice-result">-</strong></div>
+            <div>總和：<strong id="sum-result">-</strong></div>
+        </section>
+        <div class="result" id="round-result"></div>
+    </main>
+    <footer class="footer">© 2026 Probability Lab · realistic sic bo table</footer>
+
+    <script>
+        let balance = 1000;
+        let selectedBet = null;
+        let isRolling = false;
+
+        const oddsTable = {
+            big: 1, small: 1, odd: 1, even: 1, triple: 24,
+            "sum-4": 60, "sum-5": 30, "sum-6": 17, "sum-7": 12, "sum-8": 8, "sum-9": 6,
+            "sum-10": 6, "sum-11": 6, "sum-12": 6, "sum-13": 8, "sum-14": 12, "sum-15": 17,
+            "sum-16": 30, "sum-17": 60
+        };
+
+        const betLabel = {
+            big: "BIG 11-17", small: "SMALL 4-10", odd: "ODD", even: "EVEN", triple: "ANY TRIPLE"
+        };
+
+        const cells = document.querySelectorAll(".cell");
+        const selectedBetEl = document.getElementById("selected-bet");
+        const balanceEl = document.getElementById("balance");
+        const diceResultEl = document.getElementById("dice-result");
+        const sumResultEl = document.getElementById("sum-result");
+        const roundResultEl = document.getElementById("round-result");
+        const rollBtn = document.getElementById("roll-btn");
+        const resetBtn = document.getElementById("reset-btn");
+
+        cells.forEach((cell) => {
+            cell.addEventListener("click", () => {
+                if (isRolling) return;
+                cells.forEach((c) => c.classList.remove("active"));
+                cell.classList.add("active");
+                selectedBet = cell.dataset.bet;
+                selectedBetEl.innerText = betLabel[selectedBet] || `點數 ${selectedBet.replace("sum-", "")}`;
+            });
+        });
+
+        function settleRound(d1, d2, d3, betAmount) {
+            const sum = d1 + d2 + d3;
+            const isTriple = d1 === d2 && d2 === d3;
+
+            balance -= betAmount;
+
+            let win = false;
+            if (selectedBet === "triple") {
+                win = isTriple;
+            } else if (selectedBet === "big") {
+                win = !isTriple && sum >= 11 && sum <= 17;
+            } else if (selectedBet === "small") {
+                win = !isTriple && sum >= 4 && sum <= 10;
+            } else if (selectedBet === "odd") {
+                win = !isTriple && sum % 2 === 1;
+            } else if (selectedBet === "even") {
+                win = !isTriple && sum % 2 === 0;
+            } else if (selectedBet.startsWith("sum-")) {
+                win = sum === parseInt(selectedBet.replace("sum-", ""), 10);
+            }
+
+            if (win) {
+                const payout = betAmount * (oddsTable[selectedBet] + 1);
+                balance += payout;
+                roundResultEl.innerText = `你贏了！本局淨賺 $${payout - betAmount}`;
+            } else {
+                roundResultEl.innerText = "本局未中。";
+            }
+
+            diceResultEl.innerText = `${d1}, ${d2}, ${d3}${isTriple ? " (豹子)" : ""}`;
+            sumResultEl.innerText = sum;
+            balanceEl.innerText = `$${balance}`;
+
+            if (balance <= 0) {
+                rollBtn.disabled = true;
+                roundResultEl.innerText += " 餘額歸零，請重置。";
+            }
+        }
+
+        function rollDice() {
+            if (isRolling) return;
+            if (!selectedBet) {
+                roundResultEl.innerText = "請先選擇下注區。";
+                return;
+            }
+
+            const betAmount = parseInt(document.getElementById("bet-amount").value, 10);
+            if (isNaN(betAmount) || betAmount < 1) {
+                roundResultEl.innerText = "請輸入有效下注金額。";
+                return;
+            }
+            if (betAmount > balance) {
+                roundResultEl.innerText = "餘額不足。";
+                return;
+            }
+
+            const finalD1 = Math.floor(Math.random() * 6) + 1;
+            const finalD2 = Math.floor(Math.random() * 6) + 1;
+            const finalD3 = Math.floor(Math.random() * 6) + 1;
+
+            isRolling = true;
+            rollBtn.disabled = true;
+            resetBtn.disabled = true;
+            roundResultEl.classList.add("rolling");
+            roundResultEl.innerText = "骰盅搖動中...";
+
+            const rollingInterval = setInterval(() => {
+                const r1 = Math.floor(Math.random() * 6) + 1;
+                const r2 = Math.floor(Math.random() * 6) + 1;
+                const r3 = Math.floor(Math.random() * 6) + 1;
+                diceResultEl.innerText = `${r1}, ${r2}, ${r3}`;
+                sumResultEl.innerText = r1 + r2 + r3;
+            }, 90);
+
+            setTimeout(() => {
+                clearInterval(rollingInterval);
+                roundResultEl.classList.remove("rolling");
+                settleRound(finalD1, finalD2, finalD3, betAmount);
+                isRolling = false;
+                if (balance > 0) {
+                    rollBtn.disabled = false;
+                }
+                resetBtn.disabled = false;
+            }, 1800);
+        }
+
+        function resetGame() {
+            balance = 1000;
+            selectedBet = null;
+            cells.forEach((c) => c.classList.remove("active"));
+            balanceEl.innerText = "$1000";
+            selectedBetEl.innerText = "尚未選擇";
+            diceResultEl.innerText = "-";
+            sumResultEl.innerText = "-";
+            roundResultEl.innerText = "";
+            rollBtn.disabled = false;
+        }
+
+        rollBtn.addEventListener("click", rollDice);
+        resetBtn.addEventListener("click", resetGame);
+    </script>
+</body>
+</html>

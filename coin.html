@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>硬幣二項式分配分析器</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --border-soft: #dbeafe;
+            --text-muted: #475569;
+        }
+        body {
+            font-family: "Segoe UI", "Noto Sans TC", sans-serif;
+            background: linear-gradient(180deg, #f8fbff 0%, #eef5ff 100%);
+            color: #1f2937;
+            text-align: center;
+            padding: 32px 18px;
+            margin: 0;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 18px;
+            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
+            border: 1px solid var(--border-soft);
+        }
+        h1 { color: #1d4ed8; margin-bottom: 5px; }
+        p { color: var(--text-muted); margin-bottom: 25px; }
+        .page-nav { text-align: left; margin-bottom: 8px; }
+        .page-nav a { color: var(--primary-dark); text-decoration: none; font-weight: 600; }
+        .page-nav a:hover { text-decoration: underline; }
+        .banner {
+            max-width: 900px;
+            margin: 0 auto 14px;
+            background: linear-gradient(120deg, #1d4ed8, #2563eb);
+            color: #eff6ff;
+            border-radius: 16px;
+            padding: 16px 20px;
+            text-align: left;
+        }
+        .banner h2 { margin: 0 0 4px; font-size: 20px; }
+        .banner p { margin: 0; color: #dbeafe; font-size: 14px; }
+        .footer {
+            max-width: 900px;
+            margin: 14px auto 0;
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+        }
+        
+        .input-area {
+            background-color: #f8fafc;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            border: 1px solid var(--border-soft);
+        }
+        input {
+            padding: 10px; font-size: 18px; width: 80px; text-align: center;
+            border: 1px solid #bfdbfe; border-radius: 8px; margin-right: 15px; font-weight: bold;
+        }
+        button {
+            padding: 10px 24px; font-size: 16px; background-color: var(--primary);
+            color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; transition: 0.2s;
+        }
+        button:hover { background-color: var(--primary-dark); transform: translateY(-1px); }
+
+        .result-row {
+            display: flex;
+            align-items: center;
+            background-color: #f8fafc;
+            margin-bottom: 15px;
+            padding: 15px;
+            border-radius: 12px;
+            text-align: left;
+            border: 1px solid #dbeafe;
+        }
+        .label {
+            width: 96px; font-weight: bold; font-size: 18px; color: #1d4ed8; flex-shrink: 0;
+        }
+        .count {
+            width: 90px; font-size: 16px; color: #334155; flex-shrink: 0;
+        }
+        .probability {
+            width: 100px;
+            text-align: right;
+            font-size: 16px;
+            font-weight: 700;
+            color: #1e40af;
+            flex-shrink: 0;
+        }
+        .bar-container {
+            flex-grow: 1; margin: 0 20px; background-color: #e2e8f0; border-radius: 999px; height: 20px; overflow: hidden;
+        }
+        .bar {
+            height: 100%; background: linear-gradient(90deg, #2563eb, #60a5fa); transition: width 0.5s ease-out;
+        }
+        .row-wrapper {
+            display: flex; flex-direction: column; background-color: #f8fafc; margin-bottom: 15px; padding: 15px; border-radius: 12px; text-align: left; border: 1px solid #dbeafe; border-left: 5px solid #60a5fa;
+        }
+        .row-top { display: flex; align-items: center; width: 100%; }
+    </style>
+</head>
+<body>
+    <header class="banner">
+        <h2>機率統計互動學習站</h2>
+        <p>硬幣二項分配與組合分類工具</p>
+    </header>
+
+    <div class="container">
+        <div class="page-nav"><a href="./index.html">首頁</a> / 硬幣二項分配分析</div>
+        <h1>📊 硬幣組合與二項式分配</h1>
+        <p>探索大數法則的基礎：看看隨機組合是如何形成完美對稱的！</p>
+        
+        <div class="input-area">
+            <label for="coinCount" style="font-size: 18px; font-weight: bold; margin-right: 10px;">硬幣數量：</label>
+            <input type="number" id="coinCount" min="1" max="15" value="5">
+            <button onclick="analyzeCoins()">分類整理</button>
+        </div>
+
+        <div id="results">
+            </div>
+    </div>
+    <footer class="footer">© 2026 Probability Lab · binomial module</footer>
+
+    <script>
+        // 預設載入時先執行一次 5 顆硬幣的結果
+        window.onload = analyzeCoins;
+
+        function analyzeCoins() {
+            const n = parseInt(document.getElementById('coinCount').value);
+            if (n < 1 || n > 15) {
+                alert("為了避免瀏覽器卡頓，請輸入 1 到 15 之間的數字！");
+                return;
+            }
+
+            const totalCombinations = Math.pow(2, n);
+            
+            // 建立一個物件來存放分類結果
+            // 例如 groups[5] 代表 5 個 H 的組合數量
+            let groups = {};
+            for (let i = 0; i <= n; i++) {
+                groups[i] = 0;
+            }
+
+            // 1. 產生所有組合，並計算 H 的數量進行分類
+            for (let i = 0; i < totalCombinations; i++) {
+                let binaryStr = i.toString(2).padStart(n, '0');
+                
+                // 計算這個二進位字串中有幾個 '1' (代表正面 H)
+                let hCount = (binaryStr.match(/1/g) || []).length;
+                
+                // 把這個組合塞進對應的分類盒子裡
+                groups[hCount]++;
+            }
+
+            // 2. 找出數量最多的一組，用來計算長條圖的比例
+            // 在二項式分配中，數量最多的永遠是中間那一組
+            let maxCount = 0;
+            for (let i = 0; i <= n; i++) {
+                if (groups[i] > maxCount) {
+                    maxCount = groups[i];
+                }
+            }
+
+            // 3. 把結果畫到網頁上
+            const resultsDiv = document.getElementById('results');
+            let html = `<h3 style="color: #1d4ed8; margin-bottom: 20px;">總共產生了 ${totalCombinations} 種組合</h3>`;
+
+            // 我們從 n 個 H 開始往下印 (例如 5H0T, 4H1T... 一路到 0H5T)
+            for (let i = n; i >= 0; i--) {
+                let hCount = i;
+                let tCount = n - i;
+                let count = groups[i];
+                let probability = ((count / totalCombinations) * 100).toFixed(2);
+                
+                // 計算長條圖的寬度百分比
+                let barWidth = (count / maxCount) * 100;
+
+                html += `
+                    <div class="row-wrapper">
+                        <div class="row-top">
+                            <div class="label">${hCount}H ${tCount}T</div>
+                            <div class="count">共 ${count} 種</div>
+                            <div class="bar-container">
+                                <div class="bar" style="width: ${barWidth}%;"></div>
+                            </div>
+                            <div class="probability">${probability}%</div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            resultsDiv.innerHTML = html;
+        }
+    </script>
+
+</body>
+</html>
